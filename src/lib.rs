@@ -1137,6 +1137,9 @@ impl Parser {
                 }),
             TokenKind::Word(word) if word == "true" => Ok(Expression::Boolean(true, token.span)),
             TokenKind::Word(word) if word == "false" => Ok(Expression::Boolean(false, token.span)),
+            TokenKind::Word(word) if word == "null" => {
+                Ok(Expression::Color(Color::NoColor, token.span))
+            }
             TokenKind::Symbol(operator)
                 if operator == "!" || operator == "-" || operator == "+" =>
             {
