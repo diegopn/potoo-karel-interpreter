@@ -6,7 +6,10 @@ rust-version = "1.93"
 license = "GPL-3.0-or-later"
 repository = "https://github.com/diegopn/potoo-karel-interpreter"
 readme = "README.md"
-description = "A Rust scaffold for a future Stanford Java Karel interpreter."
+description = "An independent Rust interpreter for Stanford Java Karel Robot programs."
+
+[dependencies]
+getrandom = "0.4.3"
 
 [lib]
 path = "src/lib.rs"
