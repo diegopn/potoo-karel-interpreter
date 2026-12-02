@@ -3,6 +3,7 @@
 use std::{
     collections::{HashMap, HashSet},
     fmt,
+    sync::Arc,
 };
 
 const NONZERO_RANDOM_SEED: u64 = 0x9e37_79b9_7f4a_7c15;
@@ -404,7 +405,7 @@ impl Host for World {
 #[derive(Clone, Debug)]
 pub struct Program {
     super_karel: bool,
-    methods: HashMap<String, Method>,
+    methods: HashMap<String, Arc<Method>>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -521,51 +522,48 @@ struct Token {
 }
 
 fn lex(source: &str) -> Result<Vec<Token>, Vec<Diagnostic>> {
-    let characters: Vec<char> = source.chars().collect();
     let mut tokens = Vec::new();
-    let mut index = 0;
     let mut line = 1;
     let mut column = 1;
+    let mut characters = source.char_indices().peekable();
 
-    while index < characters.len() {
-        let character = characters[index];
+    while let Some((start, character)) = characters.next() {
         let span = Span { line, column };
         if character == '\n' {
-            index += 1;
             line += 1;
             column = 1;
             continue;
         }
         if character.is_whitespace() {
-            index += 1;
             column += 1;
             continue;
         }
-        if character == '/' && characters.get(index + 1) == Some(&'/') {
-            while index < characters.len() && characters[index] != '\n' {
-                index += 1;
+        if character == '/' && characters.peek().is_some_and(|(_, next)| *next == '/') {
+            characters.next();
+            column += 2;
+            while characters.peek().is_some_and(|(_, next)| *next != '\n') {
+                characters.next();
                 column += 1;
             }
             continue;
         }
-        if character == '/' && characters.get(index + 1) == Some(&'*') {
-            index += 2;
+        if character == '/' && characters.peek().is_some_and(|(_, next)| *next == '*') {
+            characters.next();
             column += 2;
             let mut closed = false;
-            while index + 1 < characters.len() {
-                if characters[index] == '*' && characters[index + 1] == '/' {
-                    index += 2;
+            while let Some((_, current)) = characters.next() {
+                if current == '*' && characters.peek().is_some_and(|(_, next)| *next == '/') {
+                    characters.next();
                     column += 2;
                     closed = true;
                     break;
                 }
-                if characters[index] == '\n' {
+                if current == '\n' {
                     line += 1;
                     column = 1;
                 } else {
                     column += 1;
                 }
-                index += 1;
             }
             if !closed {
                 return Err(vec![Diagnostic {
@@ -576,60 +574,82 @@ fn lex(source: &str) -> Result<Vec<Token>, Vec<Diagnostic>> {
             continue;
         }
         if character.is_alphabetic() || character == '_' || character == '$' {
-            let start = index;
-            while index < characters.len()
-                && (characters[index].is_alphanumeric()
-                    || characters[index] == '_'
-                    || characters[index] == '$')
+            let mut end = start + character.len_utf8();
+            column += 1;
+            while characters
+                .peek()
+                .is_some_and(|(_, next)| next.is_alphanumeric() || *next == '_' || *next == '$')
             {
-                index += 1;
+                let (next_start, next) = characters.next().expect("peeked character exists");
+                end = next_start + next.len_utf8();
                 column += 1;
             }
-            let word: String = characters[start..index].iter().collect();
             tokens.push(Token {
-                kind: TokenKind::Word(word),
+                kind: TokenKind::Word(source[start..end].to_owned()),
                 span,
             });
             continue;
         }
         if character.is_ascii_digit() {
-            let start = index;
-            while index < characters.len() && characters[index].is_ascii_digit() {
-                index += 1;
+            let mut end = start + character.len_utf8();
+            column += 1;
+            while characters
+                .peek()
+                .is_some_and(|(_, next)| next.is_ascii_digit())
+            {
+                let (next_start, next) = characters.next().expect("peeked digit exists");
+                end = next_start + next.len_utf8();
                 column += 1;
             }
-            if characters.get(index) == Some(&'.')
-                && characters.get(index + 1).is_some_and(char::is_ascii_digit)
+            if characters.peek().is_some_and(|(_, next)| *next == '.')
+                && characters
+                    .clone()
+                    .nth(1)
+                    .is_some_and(|(_, next)| next.is_ascii_digit())
             {
-                index += 1;
+                let (dot_start, dot) = characters.next().expect("peeked decimal point exists");
+                end = dot_start + dot.len_utf8();
                 column += 1;
-                while index < characters.len() && characters[index].is_ascii_digit() {
-                    index += 1;
+                while characters
+                    .peek()
+                    .is_some_and(|(_, next)| next.is_ascii_digit())
+                {
+                    let (next_start, next) = characters.next().expect("peeked digit exists");
+                    end = next_start + next.len_utf8();
                     column += 1;
                 }
             }
             tokens.push(Token {
-                kind: TokenKind::Number(characters[start..index].iter().collect()),
+                kind: TokenKind::Number(source[start..end].to_owned()),
                 span,
             });
             continue;
         }
 
-        let pair: String = characters
-            .get(index..index + 2)
-            .unwrap_or(&[])
-            .iter()
-            .collect();
-        if [
-            "++", "--", "+=", "-=", "*=", "/=", "==", "!=", "<=", ">=", "&&", "||",
-        ]
-        .contains(&pair.as_str())
-        {
+        let is_two_character_symbol = characters.peek().is_some_and(|(_, next)| {
+            matches!(
+                (character, *next),
+                ('+', '+')
+                    | ('-', '-')
+                    | ('+', '=')
+                    | ('-', '=')
+                    | ('*', '=')
+                    | ('/', '=')
+                    | ('=', '=')
+                    | ('!', '=')
+                    | ('<', '=')
+                    | ('>', '=')
+                    | ('&', '&')
+                    | ('|', '|')
+            )
+        });
+        if is_two_character_symbol {
+            let (next_start, next) = characters.next().expect("peeked symbol exists");
+            let end = next_start + next.len_utf8();
             tokens.push(Token {
-                kind: TokenKind::Symbol(pair),
+                kind: TokenKind::Symbol(source[start..end].to_owned()),
                 span,
             });
-            index += 2;
             column += 2;
             continue;
         }
@@ -638,7 +658,6 @@ fn lex(source: &str) -> Result<Vec<Token>, Vec<Diagnostic>> {
                 kind: TokenKind::Symbol(character.to_string()),
                 span,
             });
-            index += 1;
             column += 1;
             continue;
         }
@@ -769,15 +788,13 @@ impl Parser {
                     message: format!("{} is reserved by the Karel runtime", method.name),
                 }]);
             }
-            if methods
-                .insert(method.name.clone(), method.clone())
-                .is_some()
-            {
+            if methods.contains_key(&method.name) {
                 return Err(vec![Diagnostic {
                     span: method.span,
                     message: format!("duplicate method {}", method.name),
                 }]);
             }
+            methods.insert(method.name.clone(), Arc::new(method));
         }
         self.advance();
         if !matches!(self.current().kind, TokenKind::End) {
