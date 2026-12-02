@@ -83,6 +83,9 @@ pub enum Color {
     White,
     Gray,
     Brown,
+    Pink,
+    LightGray,
+    DarkGray,
     NoColor,
 }
 
@@ -100,6 +103,9 @@ impl Color {
             "WHITE" => Some(Self::White),
             "GRAY" | "GREY" => Some(Self::Gray),
             "BROWN" => Some(Self::Brown),
+            "PINK" => Some(Self::Pink),
+            "LIGHT_GRAY" | "LIGHTGRAY" => Some(Self::LightGray),
+            "DARK_GRAY" | "DARKGRAY" => Some(Self::DarkGray),
             "NO_COLOR" | "NOCOLOR" => Some(Self::NoColor),
             _ => None,
         }

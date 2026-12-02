@@ -14,48 +14,37 @@
   <img alt="CLI" src="https://img.shields.io/badge/CLI-6A4C93?style=for-the-badge">
 </p>
 
-This repository implements the Stanford Java Karel Robot dialect independently from any desktop interface. Its supported grammar and world behavior are listed in [reference coverage](REFERENCE-COVERAGE.md); it is not a general Java interpreter.
+This package implements Stanford's Java Karel Robot teaching language as a standalone Rust library and command-line runner. It accepts a Java class extending `Karel` or `SuperKarel`, a `public void run()` entry point, private helper methods, local `int`, `double`, `boolean`, and `Color` values, method parameters and return values, recursion, expressions, and nested blocks. Java syntax outside this teaching language is rejected.
 
-## Language coverage
+## Language reference
 
-The parser accepts a Karel class extending `Karel` or `SuperKarel`, a `public void run()` entry point, helper methods, local `int`, `double`, `boolean`, and `Color` variables, method parameters, expressions, conditionals, `while` loops, and the canonical Java Karel `for` loop. It implements the base movement, turning, and beeper commands and all conditions on Stanford's Java reference card. `SuperKarel` adds turns, random conditions, corner colors, and color predicates.
+The base instructions are `move()`, `turnLeft()`, `putBeeper()`, and `pickBeeper()`. Conditions include `frontIsClear()`, `frontIsBlocked()`, `leftIsClear()`, `leftIsBlocked()`, `rightIsClear()`, `rightIsBlocked()`, `beepersPresent()`, `noBeepersPresent()`, `beepersInBag()`, `noBeepersInBag()`, `facingNorth()`, `facingSouth()`, `facingEast()`, `facingWest()`, `notFacingNorth()`, `notFacingSouth()`, `notFacingEast()`, and `notFacingWest()`.
 
-The runtime includes a finite rectangular world with configurable dimensions, robot position and direction, walls, beeper piles, a finite or unlimited beeper bag, and corner colors. Invalid moves and beeper operations return source-located runtime errors. The public `Host` trait exposes the world and reports events so an embedding application can display or animate execution.
+The `SuperKarel` profile adds `turnRight()`, `turnAround()`, `random()` and `random(probability)`, `paintCorner(color)`, and `cornerColorIs(color)`. Corner colors include the Java color constants, including `PINK`, `DARK_GRAY`, and `LIGHT_GRAY`; `Color.NO_COLOR` refers to an unpainted corner. The parser also accepts color names directly as values.
+
+Control flow follows the reader's Java subset: `if`, optional `else`, `while`, and the counted `for (int i = 0; i < count; i++)` loop. Blocks and single-statement bodies are supported. Expressions include integer and real arithmetic, comparisons, equality, boolean literals, `!`, `&&`, `||`, parentheses, colors, and method calls. `&&` and `||` short-circuit.
+
+## World and embedding API
+
+The world is a finite, one-based grid with outer boundary walls, configurable interior walls, beeper piles, corner colors, a robot position and direction, and a finite or unlimited beeper bag. The default world is 10 by 10; Karel begins at `(1, 1)` facing east with an unlimited bag. Invalid moves and beeper operations return source-located runtime errors.
+
+The public API exposes `parse`, `execute`, and `run`. Create or configure a `World`, then pass it as a `Host`. Embedding hosts can observe movement, turns, beeper operations, and painting, and can provide their own random source. The interpreter has no filesystem, network, or process operations.
 
 ## Command-line runner
 
-Run a Java Karel source file in a default 10 by 10 world, with Karel at `(1, 1)` facing east and an unlimited bag:
+Pass a Java source file to `potoo-karel`:
 
-```sh
-potoo-karel program.java
-```
+    potoo-karel program.java
 
-Configure a world with repeatable flags:
-
-```sh
-potoo-karel program.java \
-  --size 8 6 \
-  --robot 1 1 north \
-  --bag 12 \
-  --beepers 4 3 2 \
-  --wall 2 2 east \
-  --color 5 2 yellow \
-  --seed 1234
-```
-
-Coordinates start at `(1, 1)`. The runner prints Karel's final position and direction, remaining bag count, beeper piles, and colored corners.
-
-## Use as a library
-
-Call `parse` and `execute`, or use `run` to do both. Create a `World` with `World::new`, then set its starting pose, bag, walls, beepers, and colors. Pass the world as a `Host`, or implement `Host` to observe world events and provide a custom random source.
+The runner accepts options for world size, robot pose, beeper bag, beeper piles, walls, corner colors, and random seed. Coordinates begin at `(1, 1)`. It prints Karel's final position and direction, remaining bag count, beeper piles, and colored corners.
 
 ## Limits
 
-The world is limited to one million corners. The parser limits nested statements and expressions to 256 levels, execution to one million statements and loop steps, and recursive method depth to 256. The `random` condition uses a seeded pseudorandom generator by default; embedders can supply their own source or set the seed.
+A world may contain at most one million corners. Parsing is limited to 256 nested statements and expressions. Execution is limited to one million statements and loop steps and 256 nested method calls. The default `random` source is seeded and deterministic; embedders can provide another source or configure the seed.
 
 ## Development
 
-Install Rust 1.93 or later. From the repository root, run:
+Use Rust 1.93 or later. From the repository root, run:
 
 ```sh
 cargo fmt --all -- --check
