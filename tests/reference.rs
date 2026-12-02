@@ -196,6 +196,23 @@ public class RandomReference extends SuperKarel {
 }
 
 #[test]
+fn default_world_random_streams_differ_and_explicit_seeds_reproduce() {
+    let mut first = World::default();
+    let mut second = World::default();
+    let first_samples: Vec<_> = (0..128).map(|_| first.random(0.5)).collect();
+    let second_samples: Vec<_> = (0..128).map(|_| second.random(0.5)).collect();
+
+    assert_ne!(first_samples, second_samples);
+
+    first.set_random_seed(42);
+    second.set_random_seed(42);
+    let first_seeded_samples: Vec<_> = (0..128).map(|_| first.random(0.5)).collect();
+    let second_seeded_samples: Vec<_> = (0..128).map(|_| second.random(0.5)).collect();
+
+    assert_eq!(first_seeded_samples, second_seeded_samples);
+}
+
+#[test]
 fn all_reference_color_constants_are_accepted_and_null_clears_a_corner() {
     let colors = [
         ("BLACK", Color::Black),

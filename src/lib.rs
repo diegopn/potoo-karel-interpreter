@@ -5,6 +5,8 @@ use std::{
     fmt,
 };
 
+const NONZERO_RANDOM_SEED: u64 = 0x9e37_79b9_7f4a_7c15;
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Span {
     pub line: usize,
@@ -150,6 +152,7 @@ impl World {
                 message: "world exceeds the one-million-corner limit".to_owned(),
             });
         }
+        let random_state = system_random_seed()?;
         Ok(Self {
             width,
             height,
@@ -159,22 +162,21 @@ impl World {
             beepers: HashMap::new(),
             walls: HashSet::new(),
             colors: HashMap::new(),
-            random_state: 0x9e37_79b9_7f4a_7c15,
+            random_state,
         })
     }
 
+    /// Creates a standard 10 by 10 world seeded from the operating system.
+    ///
+    /// Panics if the operating system cannot provide random data. Use
+    /// [`World::try_standard`] when that failure must be handled.
     pub fn standard() -> Self {
-        Self {
-            width: 10,
-            height: 10,
-            robot: Position { x: 1, y: 1 },
-            direction: Direction::East,
-            beeper_bag: None,
-            beepers: HashMap::new(),
-            walls: HashSet::new(),
-            colors: HashMap::new(),
-            random_state: 0x9e37_79b9_7f4a_7c15,
-        }
+        Self::try_standard().expect("operating system random source is unavailable")
+    }
+
+    /// Creates a standard world and returns an error if random initialization fails.
+    pub fn try_standard() -> Result<Self, WorldError> {
+        Self::new(10, 10)
     }
 
     pub fn width(&self) -> u32 {
@@ -221,11 +223,7 @@ impl World {
     }
 
     pub fn set_random_seed(&mut self, seed: u64) {
-        self.random_state = if seed == 0 {
-            0x9e37_79b9_7f4a_7c15
-        } else {
-            seed
-        };
+        self.random_state = if seed == 0 { NONZERO_RANDOM_SEED } else { seed };
     }
 
     pub fn set_robot(
@@ -346,6 +344,15 @@ impl World {
         let sample = (self.random_state >> 11) as f64 / ((1u64 << 53) as f64);
         sample < probability
     }
+}
+
+fn system_random_seed() -> Result<u64, WorldError> {
+    let mut bytes = [0; std::mem::size_of::<u64>()];
+    getrandom::fill(&mut bytes).map_err(|error| WorldError {
+        message: format!("could not initialize the random source: {error}"),
+    })?;
+    let seed = u64::from_ne_bytes(bytes);
+    Ok(if seed == 0 { NONZERO_RANDOM_SEED } else { seed })
 }
 
 impl Default for World {

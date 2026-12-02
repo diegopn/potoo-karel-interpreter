@@ -26,7 +26,7 @@ Control flow follows the reader's Java subset: `if`, optional `else`, `while`, a
 
 ## World and embedding API
 
-The world is a finite, one-based grid with outer boundary walls, configurable interior walls, beeper piles, corner colors, a robot position and direction, and a finite or unlimited beeper bag. The default world is 10 by 10; Karel begins at `(1, 1)` facing east with an unlimited bag. Invalid moves and beeper operations return source-located runtime errors.
+The world is a finite, one-based grid with outer boundary walls, configurable interior walls, beeper piles, corner colors, a robot position and direction, and a finite or unlimited beeper bag. `World::new` and `World::try_standard` initialize the random source from operating-system entropy and return errors if it is unavailable. `World::standard` and `World::default` provide the 10 by 10 world and panic if entropy is unavailable. Karel begins at `(1, 1)` facing east with an unlimited bag. Invalid moves and beeper operations return source-located runtime errors.
 
 The public API exposes `parse`, `execute`, and `run`. Create or configure a `World`, then pass it as a `Host`. Embedding hosts can observe movement, turns, beeper operations, and painting, and can provide their own random source. The interpreter has no filesystem, network, or process operations.
 
@@ -40,7 +40,7 @@ The runner accepts options for world size, robot pose, beeper bag, beeper piles,
 
 ## Limits
 
-A world may contain at most one million corners. Parsing is limited to 256 nested statements and expressions. Execution is limited to one million statements and loop steps and 256 nested method calls. The default `random` source is seeded and deterministic; embedders can provide another source or configure the seed.
+A world may contain at most one million corners. Parsing is limited to 256 nested statements and expressions. Execution is limited to one million statements and loop steps and 256 nested method calls. The default `random` source is seeded from operating-system entropy. Embedders can provide their own random source, and `World::set_random_seed` or the CLI `--seed` option makes runs reproducible.
 
 ## Development
 
