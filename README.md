@@ -14,6 +14,17 @@
   <img alt="CLI" src="https://img.shields.io/badge/CLI-6A4C93?style=for-the-badge">
 </p>
 
+Teach robot programming with Stanford Karel syntax in a configurable, reproducible world.
+
+**Key features**
+
+- Parse Java classes that extend Karel or SuperKarel.
+- Use movement, turns, beepers, corner colors, and robot conditions.
+- Write if/else, while, counted for loops, and supported expressions.
+- Configure the finite world, robot pose, walls, beepers, and color through the API or CLI.
+- Seed random behavior for reproducible runs and embed world events through Host.
+
+
 This package implements Stanford's Java Karel Robot teaching language as a standalone Rust library and command-line runner. It accepts a Java class extending `Karel` or `SuperKarel`, a `public void run()` entry point, private helper methods, local `int`, `double`, `boolean`, and `Color` values, method parameters and return values, recursion, expressions, and nested blocks. Java syntax outside this teaching language is rejected.
 
 ## Language reference
