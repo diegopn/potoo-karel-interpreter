@@ -165,21 +165,28 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 The `World` type implements `Host`. Implement `Host` when an embedding application needs to observe world events or provide its own random source.
 
-## DOI and citation
-
-No DOI is listed for this release. Until one is assigned, cite the versioned [GitHub release](https://github.com/diegopn/potoo-karel-interpreter/releases/tag/v0.1.0).
-
-Suggested reference (ABNT NBR 6023:2018):
-
-> NASCIMENTO, Diego Pereira do. *Karel Robot interpreter v0.1.0*. 2026. Programa de computador. Disponível em: https://github.com/diegopn/potoo-karel-interpreter/releases/tag/v0.1.0. Acesso em: 2 dez. 2026.
-
 ## License
 
 This project is licensed under [GPL-3.0-or-later](LICENSE).
 
+## Support
+
+If this interpreter is useful in your work, you can support its continued development:
+
+<p align="left">
+  <a href="https://github.com/sponsors/diegopn"><img alt="Become a sponsor" src="https://img.shields.io/badge/Become_a_sponsor-EA4AAA?style=for-the-badge&logo=githubsponsors&logoColor=white"></a>
+</p>
+
 ## Project policies
 
-- [Code of conduct](CODE_OF_CONDUCT.md)
+- [Code of Conduct](CODE_OF_CONDUCT.md)
 - [Contributing](CONTRIBUTING.md)
-- [Security policy](SECURITY.md)
-- [GPL-3.0-or-later license](LICENSE)
+- [Security Policy](SECURITY.md)
+
+## DOI and citation
+
+No Figshare DOI is assigned for this project. Use the repository's [main branch](https://github.com/diegopn/potoo-karel-interpreter/tree/main) as the source.
+
+Suggested reference (ABNT NBR 6023:2018):
+
+> NASCIMENTO, Diego Pereira do. *Karel Robot Interpreter*. 2026. Programa de computador. Disponível em: https://github.com/diegopn/potoo-karel-interpreter/tree/main. Acesso em: 3 dez. 2026.
