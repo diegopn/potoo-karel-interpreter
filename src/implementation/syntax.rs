@@ -118,6 +118,8 @@ struct Token {
 }
 
 fn lex(source: &str) -> Result<Vec<Token>, Vec<Diagnostic>> {
+    let trailing_spaces = source.len() - source.trim_end_matches(' ').len();
+    let source = &source[..source.len() - trailing_spaces];
     let mut tokens = Vec::new();
     let mut line = 1;
     let mut column = 1;
@@ -263,6 +265,7 @@ fn lex(source: &str) -> Result<Vec<Token>, Vec<Diagnostic>> {
         }]);
     }
 
+    column += trailing_spaces;
     tokens.push(Token {
         kind: TokenKind::End,
         span: Span { line, column },
