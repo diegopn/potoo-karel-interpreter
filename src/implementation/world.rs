@@ -1,3 +1,8 @@
+use std::collections::{HashMap, HashSet};
+use std::fmt;
+
+const NONZERO_RANDOM_SEED: u64 = 0x9e37_79b9_7f4a_7c15;
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Span {
     pub line: usize,
@@ -120,15 +125,15 @@ impl std::error::Error for WorldError {}
 
 /// A finite, one-based grid that supplies the environment for a Karel program.
 pub struct World {
-    width: u32,
-    height: u32,
-    robot: Position,
-    direction: Direction,
-    beeper_bag: Option<u64>,
-    beepers: HashMap<Position, u64>,
-    walls: HashSet<(Position, Direction)>,
-    colors: HashMap<Position, Color>,
-    random_state: u64,
+    pub(super) width: u32,
+    pub(super) height: u32,
+    pub(super) robot: Position,
+    pub(super) direction: Direction,
+    pub(super) beeper_bag: Option<u64>,
+    pub(super) beepers: HashMap<Position, u64>,
+    pub(super) walls: HashSet<(Position, Direction)>,
+    pub(super) colors: HashMap<Position, Color>,
+    pub(super) random_state: u64,
 }
 
 impl World {
@@ -206,11 +211,29 @@ impl World {
             .collect()
     }
 
+    /// Returns beeper piles in stable row/column order using a sorted position snapshot.
+    pub fn beeper_piles_iter(&self) -> impl Iterator<Item = (Position, u64)> + '_ {
+        let mut positions = self.beepers.keys().copied().collect::<Vec<_>>();
+        positions.sort_unstable_by_key(|position| (position.y, position.x));
+        positions
+            .into_iter()
+            .map(move |position| (position, self.beepers[&position]))
+    }
+
     pub fn colored_corners(&self) -> Vec<(Position, Color)> {
         self.colors
             .iter()
             .map(|(position, color)| (*position, *color))
             .collect()
+    }
+
+    /// Returns colored corners in stable row/column order using a sorted position snapshot.
+    pub fn colored_corners_iter(&self) -> impl Iterator<Item = (Position, Color)> + '_ {
+        let mut positions = self.colors.keys().copied().collect::<Vec<_>>();
+        positions.sort_unstable_by_key(|position| (position.y, position.x));
+        positions
+            .into_iter()
+            .map(move |position| (position, self.colors[&position]))
     }
 
     pub fn set_random_seed(&mut self, seed: u64) {
@@ -300,7 +323,7 @@ impl World {
         }
     }
 
-    fn neighbor(position: Position, direction: Direction) -> Option<Position> {
+    pub(super) fn neighbor(position: Position, direction: Direction) -> Option<Position> {
         match direction {
             Direction::North => Some(Position {
                 x: position.x,

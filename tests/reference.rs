@@ -213,6 +213,46 @@ fn default_world_random_streams_differ_and_explicit_seeds_reproduce() {
 }
 
 #[test]
+fn borrowed_world_reports_sort_beepers_and_colors_by_row_then_column() {
+    let mut world = World::new(4, 3).expect("reference world should initialize");
+    world
+        .set_beepers(Position { x: 2, y: 2 }, 1)
+        .expect("beeper pile should fit");
+    world
+        .set_beepers(Position { x: 4, y: 1 }, 2)
+        .expect("beeper pile should fit");
+    world
+        .set_beepers(Position { x: 1, y: 2 }, 3)
+        .expect("beeper pile should fit");
+    world
+        .set_corner_color(Position { x: 1, y: 3 }, Some(Color::Red))
+        .expect("colored corner should fit");
+    world
+        .set_corner_color(Position { x: 3, y: 1 }, Some(Color::Blue))
+        .expect("colored corner should fit");
+    world
+        .set_corner_color(Position { x: 2, y: 2 }, Some(Color::Green))
+        .expect("colored corner should fit");
+
+    assert_eq!(
+        world.beeper_piles_iter().collect::<Vec<_>>(),
+        vec![
+            (Position { x: 4, y: 1 }, 2),
+            (Position { x: 1, y: 2 }, 3),
+            (Position { x: 2, y: 2 }, 1),
+        ]
+    );
+    assert_eq!(
+        world.colored_corners_iter().collect::<Vec<_>>(),
+        vec![
+            (Position { x: 3, y: 1 }, Color::Blue),
+            (Position { x: 2, y: 2 }, Color::Green),
+            (Position { x: 1, y: 3 }, Color::Red),
+        ]
+    );
+}
+
+#[test]
 fn all_reference_color_constants_are_accepted_and_null_clears_a_corner() {
     let colors = [
         ("BLACK", Color::Black),

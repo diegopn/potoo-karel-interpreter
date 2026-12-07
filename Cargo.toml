@@ -8,6 +8,9 @@ repository = "https://github.com/diegopn/potoo-karel-interpreter"
 readme = "README.md"
 description = "An independent Rust interpreter for Stanford Java Karel Robot programs."
 
+[profile.release]
+strip = "symbols"
+
 [dependencies]
 getrandom = "0.4.3"
 
