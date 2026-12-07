@@ -231,59 +231,19 @@ impl Parser {
 
     fn statement_inner(&mut self) -> Result<Statement, Vec<Diagnostic>> {
         if self.symbol_is("{") {
-            let span = self.advance().span;
-            let mut statements = Vec::new();
-            while !self.symbol_is("}") {
-                if matches!(self.current().kind, TokenKind::End) {
-                    return self.diagnostic("expected `}` to close the block");
-                }
-                statements.push(self.statement()?);
-            }
-            self.advance();
-            return Ok(Statement::Block(statements, span));
+            return self.block_statement();
         }
         if self.word_is("if") {
-            let span = self.advance().span;
-            self.take_symbol("(")?;
-            let condition = self.expression(0)?;
-            self.take_symbol(")")?;
-            let yes = Box::new(self.statement()?);
-            let no = if self.word_is("else") {
-                self.advance();
-                Some(Box::new(self.statement()?))
-            } else {
-                None
-            };
-            return Ok(Statement::If {
-                condition,
-                yes,
-                no,
-                span,
-            });
+            return self.if_statement();
         }
         if self.word_is("while") {
-            let span = self.advance().span;
-            self.take_symbol("(")?;
-            let condition = self.expression(0)?;
-            self.take_symbol(")")?;
-            return Ok(Statement::While {
-                condition,
-                body: Box::new(self.statement()?),
-                span,
-            });
+            return self.while_statement();
         }
         if self.word_is("for") {
             return self.for_statement();
         }
         if self.word_is("return") {
-            let span = self.advance().span;
-            let value = if self.symbol_is(";") {
-                None
-            } else {
-                Some(self.expression(0)?)
-            };
-            self.take_symbol(";")?;
-            return Ok(Statement::Return(value, span));
+            return self.return_statement();
         }
         if self.symbol_is(";") {
             return Ok(Statement::Empty(self.advance().span));
@@ -292,6 +252,62 @@ impl Parser {
             return self.variable_statement(true);
         }
         self.simple_statement(true)
+    }
+
+    fn block_statement(&mut self) -> Result<Statement, Vec<Diagnostic>> {
+        let span = self.advance().span;
+        let mut statements = Vec::new();
+        while !self.symbol_is("}") {
+            if matches!(self.current().kind, TokenKind::End) {
+                return self.diagnostic("expected `}` to close the block");
+            }
+            statements.push(self.statement()?);
+        }
+        self.advance();
+        Ok(Statement::Block(statements, span))
+    }
+
+    fn if_statement(&mut self) -> Result<Statement, Vec<Diagnostic>> {
+        let span = self.advance().span;
+        self.take_symbol("(")?;
+        let condition = self.expression(0)?;
+        self.take_symbol(")")?;
+        let yes = Box::new(self.statement()?);
+        let no = if self.word_is("else") {
+            self.advance();
+            Some(Box::new(self.statement()?))
+        } else {
+            None
+        };
+        Ok(Statement::If {
+            condition,
+            yes,
+            no,
+            span,
+        })
+    }
+
+    fn while_statement(&mut self) -> Result<Statement, Vec<Diagnostic>> {
+        let span = self.advance().span;
+        self.take_symbol("(")?;
+        let condition = self.expression(0)?;
+        self.take_symbol(")")?;
+        Ok(Statement::While {
+            condition,
+            body: Box::new(self.statement()?),
+            span,
+        })
+    }
+
+    fn return_statement(&mut self) -> Result<Statement, Vec<Diagnostic>> {
+        let span = self.advance().span;
+        let value = if self.symbol_is(";") {
+            None
+        } else {
+            Some(self.expression(0)?)
+        };
+        self.take_symbol(";")?;
+        Ok(Statement::Return(value, span))
     }
 
     fn is_variable_type(&self) -> bool {

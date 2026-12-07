@@ -1,6 +1,6 @@
 use std::collections::VecDeque;
 
-use potoo_karel_interpreter::{Color, Direction, Host, Position, World, WorldEvent, run};
+use potoo_karel_interpreter::{Color, Direction, Host, Position, World, WorldEvent, parse, run};
 
 struct TestHost {
     world: World,
@@ -34,6 +34,18 @@ impl Host for TestHost {
         self.events.push(event);
         Ok(())
     }
+}
+
+#[test]
+fn parser_is_fresh_after_a_nested_syntax_error() {
+    let malformed = "public class Broken extends Karel { public void run() { if (true) { move(); }";
+    let error = parse(malformed).expect_err("an unclosed nested block should fail to parse");
+    assert!(error[0].message.contains("expected `}` to close the block"));
+
+    parse(
+        "public class Recovered extends Karel { private int helper() { return 1; } public void run() { int value = helper(); while (value > 0) { if (value == 1) { turnLeft(); } else { turnRight(); } value--; } } }",
+    )
+    .expect("a fresh parse should accept a private method, while, and if/else");
 }
 
 #[test]
