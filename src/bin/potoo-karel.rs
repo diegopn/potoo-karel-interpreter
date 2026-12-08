@@ -1,4 +1,4 @@
-use std::{env, fs, process};
+use std::{env, fs, io, io::Write, process};
 
 use potoo_karel_interpreter::{Color, Direction, Position, World, WorldError, execute, parse};
 
@@ -128,28 +128,40 @@ fn run_cli() -> Result<(), String> {
     }
     execute(&program, &mut world).map_err(|error| error.to_string())?;
 
+    print_world(&world).map_err(|error| error.to_string())?;
+    Ok(())
+}
+
+fn print_world(world: &World) -> io::Result<()> {
+    let stdout = io::stdout();
+    let mut output = io::BufWriter::new(stdout.lock());
     let position = world.robot_position();
-    println!(
+    writeln!(
+        output,
         "Karel Robot: ({}, {}) facing {}",
         position.x,
         position.y,
         direction_name(world.direction())
-    );
+    )?;
     match world.beepers_in_bag() {
-        Some(count) => println!("Beeper bag: {count}"),
-        None => println!("Beeper bag: infinite"),
+        Some(count) => writeln!(output, "Beeper bag: {count}")?,
+        None => writeln!(output, "Beeper bag: infinite")?,
     }
-    let mut piles = world.beeper_piles();
-    piles.sort_by_key(|(position, _)| (position.y, position.x));
-    for (position, count) in piles {
-        println!("Beepers at ({}, {}): {count}", position.x, position.y);
+    for (position, count) in world.beeper_piles_iter() {
+        writeln!(
+            output,
+            "Beepers at ({}, {}): {count}",
+            position.x, position.y
+        )?;
     }
-    let mut colors = world.colored_corners();
-    colors.sort_by_key(|(position, _)| (position.y, position.x));
-    for (position, color) in colors {
-        println!("Color at ({}, {}): {color:?}", position.x, position.y);
+    for (position, color) in world.colored_corners_iter() {
+        writeln!(
+            output,
+            "Color at ({}, {}): {color:?}",
+            position.x, position.y
+        )?;
     }
-    Ok(())
+    output.flush()
 }
 
 fn parse_u32(value: &str, description: &str) -> Result<u32, String> {

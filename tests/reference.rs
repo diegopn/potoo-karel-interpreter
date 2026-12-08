@@ -1,6 +1,6 @@
 use std::collections::VecDeque;
 
-use potoo_karel_interpreter::{Color, Direction, Host, Position, World, WorldEvent, run};
+use potoo_karel_interpreter::{Color, Direction, Host, Position, World, WorldEvent, parse, run};
 
 struct TestHost {
     world: World,
@@ -34,6 +34,18 @@ impl Host for TestHost {
         self.events.push(event);
         Ok(())
     }
+}
+
+#[test]
+fn parser_is_fresh_after_a_nested_syntax_error() {
+    let malformed = "public class Broken extends Karel { public void run() { if (true) { move(); }";
+    let error = parse(malformed).expect_err("an unclosed nested block should fail to parse");
+    assert!(error[0].message.contains("expected `}` to close the block"));
+
+    parse(
+        "public class Recovered extends Karel { private int helper() { return 1; } public void run() { int value = helper(); while (value > 0) { if (value == 1) { turnLeft(); } else { turnRight(); } value--; } } }",
+    )
+    .expect("a fresh parse should accept a private method, while, and if/else");
 }
 
 #[test]
@@ -210,6 +222,46 @@ fn default_world_random_streams_differ_and_explicit_seeds_reproduce() {
     let second_seeded_samples: Vec<_> = (0..128).map(|_| second.random(0.5)).collect();
 
     assert_eq!(first_seeded_samples, second_seeded_samples);
+}
+
+#[test]
+fn borrowed_world_reports_sort_beepers_and_colors_by_row_then_column() {
+    let mut world = World::new(4, 3).expect("reference world should initialize");
+    world
+        .set_beepers(Position { x: 2, y: 2 }, 1)
+        .expect("beeper pile should fit");
+    world
+        .set_beepers(Position { x: 4, y: 1 }, 2)
+        .expect("beeper pile should fit");
+    world
+        .set_beepers(Position { x: 1, y: 2 }, 3)
+        .expect("beeper pile should fit");
+    world
+        .set_corner_color(Position { x: 1, y: 3 }, Some(Color::Red))
+        .expect("colored corner should fit");
+    world
+        .set_corner_color(Position { x: 3, y: 1 }, Some(Color::Blue))
+        .expect("colored corner should fit");
+    world
+        .set_corner_color(Position { x: 2, y: 2 }, Some(Color::Green))
+        .expect("colored corner should fit");
+
+    assert_eq!(
+        world.beeper_piles_iter().collect::<Vec<_>>(),
+        vec![
+            (Position { x: 4, y: 1 }, 2),
+            (Position { x: 1, y: 2 }, 3),
+            (Position { x: 2, y: 2 }, 1),
+        ]
+    );
+    assert_eq!(
+        world.colored_corners_iter().collect::<Vec<_>>(),
+        vec![
+            (Position { x: 3, y: 1 }, Color::Blue),
+            (Position { x: 2, y: 2 }, Color::Green),
+            (Position { x: 1, y: 3 }, Color::Red),
+        ]
+    );
 }
 
 #[test]
