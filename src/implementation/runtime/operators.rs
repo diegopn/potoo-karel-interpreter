@@ -33,14 +33,6 @@ pub(in crate::implementation) fn is_builtin(name: &str) -> bool {
     )
 }
 
-pub(super) fn finite_real(value: f64, span: Span) -> Result<Value, RunError> {
-    if value.is_finite() {
-        Ok(Value::Real(value))
-    } else {
-        Err(Machine::error(span, "numeric result is not finite"))
-    }
-}
-
 pub(super) fn coerce(value: Value, expected: Type, span: Span) -> Result<Value, RunError> {
     match (expected, value) {
         (Type::Real, Value::Integer(value)) => Ok(Value::Real(value as f64)),
@@ -100,10 +92,8 @@ pub(super) fn arithmetic(
                 "+" => left + right,
                 "-" => left - right,
                 "*" => left * right,
-                "/" if right != 0.0 => left / right,
-                "/" => return Err(Machine::error(span, "division by zero")),
-                "%" if right != 0.0 => left % right,
-                "%" => return Err(Machine::error(span, "remainder by zero")),
+                "/" => left / right,
+                "%" => left % right,
                 _ => {
                     return Err(Machine::error(
                         span,
@@ -117,7 +107,7 @@ pub(super) fn arithmetic(
                 }
                 Ok(Value::Integer(value as i64))
             } else {
-                finite_real(value, span)
+                Ok(Value::Real(value))
             }
         }
     }
@@ -141,6 +131,14 @@ pub(super) fn binary(
             }))
         }
         "==" | "!=" => {
+            if left.value_type() == Type::Void
+                || right.value_type() == Type::Void
+                || (left.value_type() != right.value_type()
+                    && !(matches!(left, Value::Integer(_) | Value::Real(_))
+                        && matches!(right, Value::Integer(_) | Value::Real(_))))
+            {
+                return Err(Machine::error(span, "incompatible equality operands"));
+            }
             let equal = match (&left, &right) {
                 (Value::Integer(left), Value::Real(right)) => (*left as f64) == *right,
                 (Value::Real(left), Value::Integer(right)) => *left == (*right as f64),

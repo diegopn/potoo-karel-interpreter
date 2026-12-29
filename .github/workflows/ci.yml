@@ -16,6 +16,7 @@ jobs:
           - runner: ubuntu-24.04
           - runner: windows-2025
           - runner: macos-15-intel
+          - runner: macos-15
     runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v4
@@ -26,3 +27,11 @@ jobs:
       - run: cargo check --locked --all-targets
       - run: cargo test --locked --all-targets
       - run: cargo package --locked
+
+  minimum-rust:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@1.93.0
+      - run: cargo test --locked --all-targets
+      - run: cargo test --locked --doc

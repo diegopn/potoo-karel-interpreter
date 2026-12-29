@@ -79,6 +79,6 @@ impl<'a> Machine<'a> {
         span: Span,
     ) -> Result<(), RunError> {
         host.on_event(event)
-            .map_err(|message| Self::error(span, format!("world event handler failed: {message}")))
+            .map_err(|message| RunError::Host(format!("{}:{}: {message}", span.line, span.column)))
     }
 }

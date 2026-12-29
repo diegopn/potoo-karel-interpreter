@@ -1,4 +1,4 @@
-use super::operators::{binary, finite_real};
+use super::operators::binary;
 use super::*;
 
 impl<'a> Machine<'a> {
@@ -13,8 +13,9 @@ impl<'a> Machine<'a> {
             Expression::Real(value, _) => Ok(Value::Real(*value)),
             Expression::Boolean(value, _) => Ok(Value::Boolean(*value)),
             Expression::Color(value, _) => Ok(Value::Color(*value)),
-            Expression::Name(name, span) => frame.get(name, *span),
+            Expression::Name(name, span) => frame.get_name(name, *span, true),
             Expression::Call(name, arguments, span) => {
+                validation::validate_call(self.program, name, arguments.len(), *span)?;
                 let mut values = Vec::with_capacity(arguments.len());
                 for argument in arguments {
                     values.push(self.expression(argument, frame, host)?);
@@ -32,7 +33,7 @@ impl<'a> Machine<'a> {
                     ("-", Value::Integer(value)) => {
                         Ok(Value::Integer(i64::from((value as i32).wrapping_neg())))
                     }
-                    ("-", Value::Real(value)) => finite_real(-value, *span),
+                    ("-", Value::Real(value)) => Ok(Value::Real(-value)),
                     ("+", value @ (Value::Integer(_) | Value::Real(_))) => Ok(value),
                     ("!", _) => Err(Self::error(*span, "`!` requires a boolean value")),
                     ("-" | "+", _) => Err(Self::error(*span, "unary sign requires a number")),

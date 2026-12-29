@@ -56,6 +56,7 @@ pub fn run(source: &str, host: &mut impl Host) -> Result<(), RunError> {
 }
 
 pub fn execute(program: &Program, host: &mut impl Host) -> Result<(), RunError> {
+    validation::validate(program)?;
     Machine::new(program).invoke("run", &[], Span::default(), host)?;
     Ok(())
 }
@@ -126,6 +127,15 @@ impl<'scope> Frame<'scope> {
         }
     }
 
+    fn contains(&self, name: &str) -> bool {
+        self.root.contains_key(name)
+            || self
+                .first_nested
+                .as_ref()
+                .is_some_and(|scope| scope.contains_key(name))
+            || self.nested.iter().any(|scope| scope.contains_key(name))
+    }
+
     fn declare(
         &mut self,
         name: &'scope str,
@@ -133,8 +143,7 @@ impl<'scope> Frame<'scope> {
         value: Option<Value>,
         span: Span,
     ) -> Result<(), RunError> {
-        let scope = self.current_scope();
-        if scope.contains_key(name) {
+        if self.contains(name) {
             return Err(Machine::error(
                 span,
                 format!("duplicate local variable {name}"),
@@ -146,24 +155,41 @@ impl<'scope> Frame<'scope> {
             .map_err(|_| {
                 Machine::error(span, format!("initializer for {name} has the wrong type"))
             })?;
-        scope.insert(name, Local { ty, value });
+        self.current_scope().insert(name, Local { ty, value });
         Ok(())
     }
 
     fn get(&self, name: &str, span: Span) -> Result<Value, RunError> {
-        self.nested
+        self.get_name(name, span, false)
+    }
+
+    fn get_name(&self, name: &str, span: Span, allow_color: bool) -> Result<Value, RunError> {
+        let local = self
+            .nested
             .iter()
             .rev()
             .find_map(|scope| scope.get(name))
             .or_else(|| self.first_nested.as_ref().and_then(|scope| scope.get(name)))
-            .or_else(|| self.root.get(name))
-            .ok_or_else(|| Machine::error(span, format!("unknown local variable {name}")))?
-            .value
-            .clone()
-            .ok_or_else(|| Machine::error(span, format!("local variable {name} is uninitialized")))
+            .or_else(|| self.root.get(name));
+        match local {
+            Some(local) => local.value.clone().ok_or_else(|| {
+                Machine::error(span, format!("local variable {name} is uninitialized"))
+            }),
+            None => allow_color
+                .then(|| Color::from_name(name))
+                .flatten()
+                .map(Value::Color)
+                .ok_or_else(|| Machine::error(span, format!("unknown local variable {name}"))),
+        }
     }
 
-    fn set(&mut self, name: &str, value: Value, span: Span) -> Result<(), RunError> {
+    fn set(
+        &mut self,
+        name: &str,
+        value: Value,
+        compound: bool,
+        span: Span,
+    ) -> Result<(), RunError> {
         let local = self
             .nested
             .iter_mut()
@@ -176,6 +202,10 @@ impl<'scope> Frame<'scope> {
             })
             .or_else(|| self.root.get_mut(name))
             .ok_or_else(|| Machine::error(span, format!("unknown local variable {name}")))?;
+        let value = match (local.ty, value, compound) {
+            (Type::Integer, Value::Real(value), true) => Value::Integer(i64::from(value as i32)),
+            (_, value, _) => value,
+        };
         local.value = Some(coerce(value, local.ty, span).map_err(|_| {
             Machine::error(span, format!("assignment to {name} has the wrong type"))
         })?);
@@ -199,6 +229,7 @@ mod calls;
 mod expressions;
 mod operators;
 mod statements;
+mod validation;
 
 use operators::coerce;
 pub(super) use operators::is_builtin;

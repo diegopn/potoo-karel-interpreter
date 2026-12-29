@@ -33,6 +33,7 @@ pub(super) struct Parameter {
 pub(super) struct Method {
     pub(super) name: String,
     pub(super) public: bool,
+    pub(super) is_static: bool,
     pub(super) result: Type,
     pub(super) parameters: Vec<Parameter>,
     pub(super) body: Statement,

@@ -9,8 +9,8 @@ impl<'a> Machine<'a> {
         span: Span,
         host: &mut impl Host,
     ) -> Result<Value, RunError> {
-        if self.call_depth >= 256 {
-            return Err(Self::error(span, "method call depth exceeds 256"));
+        if self.call_depth >= 64 {
+            return Err(Self::error(span, "method call depth exceeds 64"));
         }
         let method = self
             .program
@@ -39,8 +39,8 @@ impl<'a> Machine<'a> {
                 ),
             ));
         }
-        if self.call_depth >= 256 {
-            return Err(Self::error(span, "method call depth exceeds 256"));
+        if self.call_depth >= 64 {
+            return Err(Self::error(span, "method call depth exceeds 64"));
         }
         let mut frame = Frame::new();
         for (parameter, value) in method.parameters.iter().zip(arguments) {
@@ -76,6 +76,13 @@ impl<'a> Machine<'a> {
         span: Span,
         host: &mut impl Host,
     ) -> Result<Value, RunError> {
+        if !self.program.super_karel && matches!(name, "turnRight" | "turnAround") {
+            let method =
+                self.program.methods.get(name).cloned().ok_or_else(|| {
+                    Self::error(span, format!("unknown command or method {name}"))
+                })?;
+            return self.invoke_method(&method, arguments, span, host);
+        }
         if let Some(condition) = self.condition(name, arguments, span, host)? {
             return Ok(Value::Boolean(condition));
         }
@@ -160,7 +167,11 @@ impl<'a> Machine<'a> {
                         "random probability must be between 0 and 1",
                     ));
                 }
-                Ok(Value::Boolean(host.random(probability)))
+                Ok(Value::Boolean(match probability {
+                    0.0 => false,
+                    1.0 => true,
+                    _ => host.random(probability),
+                }))
             }
             _ => {
                 let method = self.program.methods.get(name).cloned().ok_or_else(|| {
