@@ -550,6 +550,11 @@ impl Parser {
             }
             let span = left.span();
             self.advance();
+            if self.symbol_is("+") || self.symbol_is("-") {
+                return self.diagnostic(
+                    "parenthesize a signed operand after a binary operator, for example 3 + (-2)",
+                );
+            }
             let right = self.expression(precedence + 1)?;
             left = Expression::Binary {
                 operator,
