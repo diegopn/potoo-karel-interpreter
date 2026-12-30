@@ -23,6 +23,10 @@ fn run_cli() -> Result<(), String> {
     let Some(source_path) = arguments.next() else {
         return Err(usage());
     };
+    if source_path == "--help" || source_path == "-h" {
+        println!("{}", usage());
+        return Ok(());
+    }
     let options = arguments
         .map(|argument| argument.to_string_lossy().into_owned())
         .collect::<Vec<_>>();

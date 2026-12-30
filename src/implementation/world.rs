@@ -345,6 +345,9 @@ impl World {
     }
 
     fn is_clear_from(&self, position: Position, direction: Direction) -> bool {
+        if !self.contains(position) {
+            return false;
+        }
         let Some(neighbor) = Self::neighbor(position, direction) else {
             return false;
         };

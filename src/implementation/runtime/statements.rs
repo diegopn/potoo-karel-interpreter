@@ -58,7 +58,7 @@ impl<'a> Machine<'a> {
                     };
                     arithmetic(normalized, left, right, *span)?
                 };
-                frame.set(name, result, *span)?;
+                frame.set(name, result, operator != "=", *span)?;
                 Ok(Flow::Continue)
             }
             Statement::Expression(expression, _) => {

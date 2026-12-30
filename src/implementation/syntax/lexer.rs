@@ -85,7 +85,12 @@ pub(super) fn lex(source: &str) -> Result<Vec<Token>, Vec<Diagnostic>> {
             });
             continue;
         }
-        if character.is_ascii_digit() {
+        if character.is_ascii_digit()
+            || (character == '.'
+                && characters
+                    .peek()
+                    .is_some_and(|(_, next)| next.is_ascii_digit()))
+        {
             let mut end = start + character.len_utf8();
             column += 1;
             while characters
@@ -96,15 +101,43 @@ pub(super) fn lex(source: &str) -> Result<Vec<Token>, Vec<Diagnostic>> {
                 end = next_start + next.len_utf8();
                 column += 1;
             }
-            if characters.peek().is_some_and(|(_, next)| *next == '.')
-                && characters
-                    .clone()
-                    .nth(1)
-                    .is_some_and(|(_, next)| next.is_ascii_digit())
-            {
+            if character != '.' && characters.peek().is_some_and(|(_, next)| *next == '.') {
                 let (dot_start, dot) = characters.next().expect("peeked decimal point exists");
                 end = dot_start + dot.len_utf8();
                 column += 1;
+                while characters
+                    .peek()
+                    .is_some_and(|(_, next)| next.is_ascii_digit())
+                {
+                    let (next_start, next) = characters.next().expect("peeked digit exists");
+                    end = next_start + next.len_utf8();
+                    column += 1;
+                }
+            }
+            if characters
+                .peek()
+                .is_some_and(|(_, next)| matches!(next, 'e' | 'E'))
+            {
+                let (exponent_start, exponent) = characters.next().expect("peeked exponent exists");
+                end = exponent_start + exponent.len_utf8();
+                column += 1;
+                if characters
+                    .peek()
+                    .is_some_and(|(_, next)| matches!(next, '+' | '-'))
+                {
+                    let (sign_start, sign) = characters.next().expect("peeked sign exists");
+                    end = sign_start + sign.len_utf8();
+                    column += 1;
+                }
+                if !characters
+                    .peek()
+                    .is_some_and(|(_, next)| next.is_ascii_digit())
+                {
+                    return Err(vec![Diagnostic {
+                        span,
+                        message: "expected digits in real exponent".to_owned(),
+                    }]);
+                }
                 while characters
                     .peek()
                     .is_some_and(|(_, next)| next.is_ascii_digit())

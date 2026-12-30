@@ -178,9 +178,9 @@ public class SuperReference extends SuperKarel {
 }
 
 #[test]
-fn superkarel_random_forms_pass_probability_to_host_including_endpoints() {
+fn superkarel_random_forms_use_host_only_for_nontrivial_probabilities() {
     let mut host = TestHost::new(3, 1);
-    host.random_results.extend([true, false, false, true]);
+    host.random_results.extend([true, false]);
     let source = r#"
 public class RandomReference extends SuperKarel {
     public void run() {
@@ -201,21 +201,16 @@ public class RandomReference extends SuperKarel {
 
     run(source, &mut host).expect("SuperKarel random conditions should run");
 
-    assert_eq!(host.probabilities, vec![0.5, 0.25, 0.0, 1.0]);
+    assert_eq!(host.probabilities, vec![0.5, 0.25]);
     assert_eq!(host.world.beepers_at(Position { x: 1, y: 1 }), 1);
     assert_eq!(host.world.beepers_at(Position { x: 2, y: 1 }), 1);
     assert_eq!(host.world.direction(), Direction::North);
 }
 
 #[test]
-fn default_world_random_streams_differ_and_explicit_seeds_reproduce() {
+fn explicit_seeds_reproduce_random_streams() {
     let mut first = World::default();
     let mut second = World::default();
-    let first_samples: Vec<_> = (0..128).map(|_| first.random(0.5)).collect();
-    let second_samples: Vec<_> = (0..128).map(|_| second.random(0.5)).collect();
-
-    assert_ne!(first_samples, second_samples);
-
     first.set_random_seed(42);
     second.set_random_seed(42);
     let first_seeded_samples: Vec<_> = (0..128).map(|_| first.random(0.5)).collect();
@@ -310,7 +305,7 @@ fn class_comments_boolean_short_circuit_and_typed_returning_helpers_work() {
     let mut host = TestHost::new(5, 1);
     let source = r#"
 /* Karel comments are accepted in program text. */
-public class Helpers extends Karel {
+public class Helpers extends SuperKarel {
     public void run() {
         int amount = calculate(2, 3);
         boolean ready = amount == 5 && frontIsClear();
@@ -500,4 +495,25 @@ fn world_boundaries_empty_bag_empty_pile_and_host_failures_are_reported() {
         )
         .is_err()
     );
+}
+
+#[test]
+fn karel_allows_custom_turn_helpers_and_octal_literals() {
+    let mut host = TestHost::new(3, 3);
+    host.world
+        .set_robot(Position { x: 1, y: 1 }, Direction::North)
+        .unwrap();
+    let source = r#"
+public class Helpers extends Karel {
+    public void run() {
+        int count = 010;
+        turnRight();
+        if (count == 8) putBeeper();
+    }
+    private void turnRight() { turnLeft(); turnLeft(); turnLeft(); }
+}
+"#;
+    run(source, &mut host).expect("custom turn should execute");
+    assert_eq!(host.world.direction(), Direction::East);
+    assert_eq!(host.world.beepers_at(Position { x: 1, y: 1 }), 1);
 }

@@ -62,7 +62,66 @@ impl Parser {
     fn take_identifier(&mut self) -> Result<(String, Span), Vec<Diagnostic>> {
         let token = self.advance();
         match token.kind {
-            TokenKind::Word(name) => Ok((name, token.span)),
+            TokenKind::Word(name)
+                if !matches!(
+                    name.as_str(),
+                    "abstract"
+                        | "assert"
+                        | "boolean"
+                        | "break"
+                        | "byte"
+                        | "case"
+                        | "catch"
+                        | "char"
+                        | "class"
+                        | "const"
+                        | "continue"
+                        | "default"
+                        | "do"
+                        | "double"
+                        | "else"
+                        | "enum"
+                        | "extends"
+                        | "final"
+                        | "finally"
+                        | "float"
+                        | "for"
+                        | "goto"
+                        | "if"
+                        | "implements"
+                        | "import"
+                        | "instanceof"
+                        | "int"
+                        | "interface"
+                        | "long"
+                        | "native"
+                        | "new"
+                        | "package"
+                        | "private"
+                        | "protected"
+                        | "public"
+                        | "return"
+                        | "short"
+                        | "static"
+                        | "strictfp"
+                        | "super"
+                        | "switch"
+                        | "synchronized"
+                        | "this"
+                        | "throw"
+                        | "throws"
+                        | "transient"
+                        | "try"
+                        | "void"
+                        | "volatile"
+                        | "while"
+                        | "true"
+                        | "false"
+                        | "null"
+                ) =>
+            {
+                Ok((name, token.span))
+            }
             _ => Err(vec![Diagnostic {
                 span: token.span,
                 message: "expected an identifier".to_owned(),
@@ -70,23 +129,67 @@ impl Parser {
         }
     }
 
-    fn skip_to_semicolon(&mut self) -> Result<(), Vec<Diagnostic>> {
-        while !self.symbol_is(";") {
-            if matches!(self.current().kind, TokenKind::End) {
-                return self.diagnostic("expected `;` before end of source");
-            }
+    fn directive(&mut self, import: bool) -> Result<(), Vec<Diagnostic>> {
+        self.advance();
+        let static_import = import && self.word_is("static");
+        if static_import {
             self.advance();
         }
-        self.advance();
+        self.take_identifier()?;
+        let mut segments = 1;
+        while self.symbol_is(".") {
+            self.advance();
+            if import && self.symbol_is("*") {
+                self.advance();
+                break;
+            }
+            self.take_identifier()?;
+            segments += 1;
+        }
+        if static_import && segments < 2 {
+            return self.diagnostic("a static import needs a qualified name");
+        }
+        self.take_symbol(";")?;
         Ok(())
     }
 
-    fn program(&mut self) -> Result<Program, Vec<Diagnostic>> {
-        while self.word_is("package") || self.word_is("import") {
-            self.skip_to_semicolon()?;
-        }
+    fn modifiers(&mut self) -> Result<(bool, bool), Vec<Diagnostic>> {
+        let mut seen = std::collections::HashSet::new();
+        let mut visibility = false;
+        let mut public = false;
+        let mut is_static = false;
         while self.is_modifier() {
-            self.advance();
+            let token = self.advance();
+            let TokenKind::Word(modifier) = token.kind else {
+                unreachable!()
+            };
+            if !seen.insert(modifier.clone())
+                || (matches!(modifier.as_str(), "public" | "private" | "protected") && visibility)
+            {
+                return Err(vec![Diagnostic {
+                    span: token.span,
+                    message: "duplicate or conflicting modifiers".to_owned(),
+                }]);
+            }
+            visibility |= matches!(modifier.as_str(), "public" | "private" | "protected");
+            public |= modifier == "public";
+            is_static |= modifier == "static";
+        }
+        Ok((public, is_static))
+    }
+
+    fn program(&mut self) -> Result<Program, Vec<Diagnostic>> {
+        if self.word_is("package") {
+            self.directive(false)?;
+        }
+        while self.word_is("import") {
+            self.directive(true)?;
+        }
+        let class_modifiers = self.index;
+        self.modifiers()?;
+        if self.tokens[class_modifiers..self.index].iter().any(|token|
+            matches!(&token.kind, TokenKind::Word(name) if name != "public" && name != "final")) {
+            return self.diagnostic("invalid top-level class modifier");
         }
         self.take_word("class")?;
         self.take_identifier()?;
@@ -109,7 +212,9 @@ impl Parser {
                 return self.diagnostic("expected `}` to close the class");
             }
             let method = self.method()?;
-            if is_builtin(&method.name) {
+            if is_builtin(&method.name)
+                && (super_karel || !matches!(method.name.as_str(), "turnRight" | "turnAround"))
+            {
                 return Err(vec![Diagnostic {
                     span: method.span,
                     message: format!("{} is reserved by the Karel runtime", method.name),
@@ -162,13 +267,15 @@ impl Parser {
     }
 
     fn method(&mut self) -> Result<Method, Vec<Diagnostic>> {
-        let mut public = false;
-        while self.is_modifier() {
-            public |= self.word_is("public");
-            self.advance();
-        }
+        let (public, is_static) = self.modifiers()?;
         let result = self.parse_type(true)?;
         let (name, span) = self.take_identifier()?;
+        if name == "run" && is_static {
+            return Err(vec![Diagnostic {
+                span,
+                message: "run must be an instance method".to_owned(),
+            }]);
+        }
         self.take_symbol("(")?;
         let mut parameters = Vec::new();
         if !self.symbol_is(")") {
@@ -197,6 +304,7 @@ impl Parser {
         Ok(Method {
             name,
             public,
+            is_static,
             result,
             parameters,
             body,
@@ -220,8 +328,8 @@ impl Parser {
     }
 
     fn statement(&mut self) -> Result<Statement, Vec<Diagnostic>> {
-        if self.depth >= 256 {
-            return self.diagnostic("statement nesting exceeds the 256-level parser limit");
+        if self.depth >= 64 {
+            return self.diagnostic("statement nesting exceeds the 64-level parser limit");
         }
         self.depth += 1;
         let result = self.statement_inner();
@@ -422,8 +530,8 @@ impl Parser {
     }
 
     fn expression(&mut self, minimum_precedence: u8) -> Result<Expression, Vec<Diagnostic>> {
-        if self.depth >= 256 {
-            return self.diagnostic("expression nesting exceeds the 256-level parser limit");
+        if self.depth >= 64 {
+            return self.diagnostic("expression nesting exceeds the 64-level parser limit");
         }
         self.depth += 1;
         let result = self.expression_inner(minimum_precedence);
@@ -442,6 +550,11 @@ impl Parser {
             }
             let span = left.span();
             self.advance();
+            if self.symbol_is("+") || self.symbol_is("-") {
+                return self.diagnostic(
+                    "parenthesize a signed operand after a binary operator, for example 3 + (-2)",
+                );
+            }
             let right = self.expression(precedence + 1)?;
             left = Expression::Binary {
                 operator,
@@ -449,8 +562,33 @@ impl Parser {
                 right: Box::new(right),
                 span,
             };
+            self.check_expression_depth(&left)?;
         }
         Ok(left)
+    }
+
+    fn check_expression_depth(&self, expression: &Expression) -> Result<(), Vec<Diagnostic>> {
+        let mut pending = vec![(expression, 1usize)];
+        while let Some((expression, depth)) = pending.pop() {
+            if depth > 64 {
+                return Err(vec![Diagnostic {
+                    span: expression.span(),
+                    message: "expression tree exceeds the 64-level limit".to_owned(),
+                }]);
+            }
+            match expression {
+                Expression::Unary { value, .. } => pending.push((value, depth + 1)),
+                Expression::Binary { left, right, .. } => {
+                    pending.push((left, depth + 1));
+                    pending.push((right, depth + 1));
+                }
+                Expression::Call(_, arguments, _) => {
+                    pending.extend(arguments.iter().map(|argument| (argument, depth + 1)))
+                }
+                _ => {}
+            }
+        }
+        Ok(())
     }
 
     fn binary_operator(&self) -> Option<(String, u8)> {
@@ -482,7 +620,7 @@ impl Parser {
         }
         let token = self.advance();
         match token.kind {
-            TokenKind::Number(number) if number.contains('.') => number
+            TokenKind::Number(number) if number.contains(['.', 'e', 'E']) => number
                 .parse::<f64>()
                 .ok()
                 .filter(|value| value.is_finite())
@@ -493,15 +631,18 @@ impl Parser {
                         message: "real literal is out of range".to_owned(),
                     }]
                 }),
-            TokenKind::Number(number) => number
-                .parse::<i32>()
-                .map(|value| Expression::Integer(i64::from(value), token.span))
-                .map_err(|_| {
-                    vec![Diagnostic {
-                        span: token.span,
-                        message: "integer literal is out of range".to_owned(),
-                    }]
-                }),
+            TokenKind::Number(number) => (if number.len() > 1 && number.starts_with('0') {
+                i32::from_str_radix(&number, 8)
+            } else {
+                number.parse::<i32>()
+            })
+            .map(|value| Expression::Integer(i64::from(value), token.span))
+            .map_err(|_| {
+                vec![Diagnostic {
+                    span: token.span,
+                    message: "integer literal is out of range".to_owned(),
+                }]
+            }),
             TokenKind::Word(word) if word == "true" => Ok(Expression::Boolean(true, token.span)),
             TokenKind::Word(word) if word == "false" => Ok(Expression::Boolean(false, token.span)),
             TokenKind::Word(word) if word == "null" => {
@@ -534,9 +675,6 @@ impl Parser {
                                 message: format!("unknown color {color}"),
                             }]
                         });
-                }
-                if let Some(color) = Color::from_name(&name) {
-                    return Ok(Expression::Color(color, token.span));
                 }
                 if self.symbol_is("(") {
                     self.advance();
