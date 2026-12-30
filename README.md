@@ -1,3 +1,5 @@
+
+Official CI and release builds target Linux x86_64 and Windows x86_64. macOS is no longer supported. Any macOS archives or instructions below refer to historical releases only.
 <h1 align="center">Karel Robot Interpreter</h1>
 
 <p align="center">An independent Rust library and command-line interpreter for the Stanford Java Karel Robot language.</p>
