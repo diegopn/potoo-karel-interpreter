@@ -89,24 +89,30 @@ pub enum Color {
 
 impl Color {
     pub fn from_name(name: &str) -> Option<Self> {
-        match name.to_ascii_uppercase().as_str() {
-            "RED" => Some(Self::Red),
-            "ORANGE" => Some(Self::Orange),
-            "YELLOW" => Some(Self::Yellow),
-            "GREEN" => Some(Self::Green),
-            "BLUE" => Some(Self::Blue),
-            "MAGENTA" => Some(Self::Magenta),
-            "CYAN" => Some(Self::Cyan),
-            "BLACK" => Some(Self::Black),
-            "WHITE" => Some(Self::White),
-            "GRAY" | "GREY" => Some(Self::Gray),
-            "BROWN" => Some(Self::Brown),
-            "PINK" => Some(Self::Pink),
-            "LIGHT_GRAY" | "LIGHTGRAY" => Some(Self::LightGray),
-            "DARK_GRAY" | "DARKGRAY" => Some(Self::DarkGray),
-            "NO_COLOR" | "NOCOLOR" => Some(Self::NoColor),
-            _ => None,
-        }
+        const NAMES: &[(&str, Color)] = &[
+            ("RED", Color::Red),
+            ("ORANGE", Color::Orange),
+            ("YELLOW", Color::Yellow),
+            ("GREEN", Color::Green),
+            ("BLUE", Color::Blue),
+            ("MAGENTA", Color::Magenta),
+            ("CYAN", Color::Cyan),
+            ("BLACK", Color::Black),
+            ("WHITE", Color::White),
+            ("GRAY", Color::Gray),
+            ("GREY", Color::Gray),
+            ("BROWN", Color::Brown),
+            ("PINK", Color::Pink),
+            ("LIGHT_GRAY", Color::LightGray),
+            ("LIGHTGRAY", Color::LightGray),
+            ("DARK_GRAY", Color::DarkGray),
+            ("DARKGRAY", Color::DarkGray),
+            ("NO_COLOR", Color::NoColor),
+            ("NOCOLOR", Color::NoColor),
+        ];
+        NAMES
+            .iter()
+            .find_map(|(spelling, color)| name.eq_ignore_ascii_case(spelling).then_some(*color))
     }
 }
 
@@ -197,11 +203,19 @@ impl World {
     }
 
     pub fn beepers_at(&self, position: Position) -> u64 {
-        self.beepers.get(&position).copied().unwrap_or(0)
+        if self.beepers.is_empty() {
+            0
+        } else {
+            self.beepers.get(&position).copied().unwrap_or(0)
+        }
     }
 
     pub fn color_at(&self, position: Position) -> Option<Color> {
-        self.colors.get(&position).copied()
+        if self.colors.is_empty() {
+            None
+        } else {
+            self.colors.get(&position).copied()
+        }
     }
 
     pub fn beeper_piles(&self) -> Vec<(Position, u64)> {
@@ -213,11 +227,13 @@ impl World {
 
     /// Returns beeper piles in stable row/column order using a sorted position snapshot.
     pub fn beeper_piles_iter(&self) -> impl Iterator<Item = (Position, u64)> + '_ {
-        let mut positions = self.beepers.keys().copied().collect::<Vec<_>>();
-        positions.sort_unstable_by_key(|position| (position.y, position.x));
-        positions
-            .into_iter()
-            .map(move |position| (position, self.beepers[&position]))
+        let mut piles = self
+            .beepers
+            .iter()
+            .map(|(position, count)| (*position, *count))
+            .collect::<Vec<_>>();
+        piles.sort_unstable_by_key(|(position, _)| (position.y, position.x));
+        piles.into_iter()
     }
 
     pub fn colored_corners(&self) -> Vec<(Position, Color)> {
@@ -229,11 +245,13 @@ impl World {
 
     /// Returns colored corners in stable row/column order using a sorted position snapshot.
     pub fn colored_corners_iter(&self) -> impl Iterator<Item = (Position, Color)> + '_ {
-        let mut positions = self.colors.keys().copied().collect::<Vec<_>>();
-        positions.sort_unstable_by_key(|position| (position.y, position.x));
-        positions
-            .into_iter()
-            .map(move |position| (position, self.colors[&position]))
+        let mut corners = self
+            .colors
+            .iter()
+            .map(|(position, color)| (*position, *color))
+            .collect::<Vec<_>>();
+        corners.sort_unstable_by_key(|(position, _)| (position.y, position.x));
+        corners.into_iter()
     }
 
     pub fn set_random_seed(&mut self, seed: u64) {
@@ -351,7 +369,8 @@ impl World {
         let Some(neighbor) = Self::neighbor(position, direction) else {
             return false;
         };
-        self.contains(neighbor) && !self.walls.contains(&(position, direction))
+        self.contains(neighbor)
+            && (self.walls.is_empty() || !self.walls.contains(&(position, direction)))
     }
 
     fn random(&mut self, probability: f64) -> bool {

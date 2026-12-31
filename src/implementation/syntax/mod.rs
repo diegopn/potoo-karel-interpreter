@@ -1,4 +1,7 @@
-use std::{collections::HashMap, sync::Arc};
+use std::{
+    collections::HashMap,
+    sync::{Arc, OnceLock},
+};
 
 use super::{Color, Diagnostic, Span, is_builtin};
 
@@ -11,6 +14,7 @@ pub use parser::parse;
 pub struct Program {
     pub(super) super_karel: bool,
     pub(super) methods: HashMap<String, Arc<Method>>,
+    pub(super) validated: OnceLock<()>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

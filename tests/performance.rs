@@ -67,4 +67,35 @@ fn repeated_empty_method_calls_keep_runtime_allocations_bounded() {
         allocations < 100,
         "20,000 calls to a method without parameters or locals allocated {allocations} times"
     );
+
+    let source = "class Markers extends SuperKarel { public void run() { for(int i=0;i<10000;i++){paintCorner(RED);if(cornerColorIs(RED)){putBeeper();pickBeeper();}paintCorner(NO_COLOR);} } }";
+    let program = parse(source).unwrap();
+    let mut world = World::new(1, 1).unwrap();
+    ALLOCATION_COUNT.store(0, Ordering::Relaxed);
+    TRACK_ALLOCATIONS.store(true, Ordering::Relaxed);
+    let result = execute(&program, &mut world);
+    TRACK_ALLOCATIONS.store(false, Ordering::Relaxed);
+    result.unwrap();
+    assert_eq!(world.beepers_at(world.robot_position()), 0);
+    assert_eq!(world.color_at(world.robot_position()), None);
+    let allocations = ALLOCATION_COUNT.load(Ordering::Relaxed);
+    assert!(
+        allocations < 100,
+        "repeated marker operations allocated {allocations} times"
+    );
+
+    let source = format!(
+        "class Parse extends Karel {{ public void run() {{ {} }} }}",
+        "turnLeft();\n".repeat(10000)
+    );
+    ALLOCATION_COUNT.store(0, Ordering::Relaxed);
+    TRACK_ALLOCATIONS.store(true, Ordering::Relaxed);
+    let parsed = parse(&source);
+    TRACK_ALLOCATIONS.store(false, Ordering::Relaxed);
+    parsed.unwrap();
+    let allocations = ALLOCATION_COUNT.load(Ordering::Relaxed);
+    assert!(
+        allocations < 85_000,
+        "parsing repeated calls allocated {allocations} times"
+    );
 }
