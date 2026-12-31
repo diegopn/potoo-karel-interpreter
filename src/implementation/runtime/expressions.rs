@@ -15,7 +15,11 @@ impl<'a> Machine<'a> {
             Expression::Color(value, _) => Ok(Value::Color(*value)),
             Expression::Name(name, span) => frame.get_name(name, *span, true),
             Expression::Call(name, arguments, span) => {
-                validation::validate_call(self.program, name, arguments.len(), *span)?;
+                // The immutable program has already been validated by execute.
+                if let [argument] = arguments.as_slice() {
+                    let value = self.expression(argument, frame, host)?;
+                    return self.call(name, std::slice::from_ref(&value), *span, host);
+                }
                 let mut values = Vec::with_capacity(arguments.len());
                 for argument in arguments {
                     values.push(self.expression(argument, frame, host)?);

@@ -56,7 +56,10 @@ pub fn run(source: &str, host: &mut impl Host) -> Result<(), RunError> {
 }
 
 pub fn execute(program: &Program, host: &mut impl Host) -> Result<(), RunError> {
-    validation::validate(program)?;
+    if program.validated.get().is_none() {
+        validation::validate(program)?;
+        let _ = program.validated.set(());
+    }
     Machine::new(program).invoke("run", &[], Span::default(), host)?;
     Ok(())
 }

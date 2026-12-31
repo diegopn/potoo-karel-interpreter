@@ -1,4 +1,5 @@
 use super::*;
+use std::rc::Rc;
 
 struct Signature {
     result: Type,
@@ -77,22 +78,13 @@ fn accepts(expected: Type, actual: Type) -> bool {
     expected == actual || (expected == Type::Real && actual == Type::Integer)
 }
 
-pub(super) fn validate_call(
-    program: &Program,
-    name: &str,
-    count: usize,
-    span: Span,
-) -> Result<(), RunError> {
-    call_signature(program, name, count, span).map(|_| ())
-}
-
 pub(super) fn validate(program: &Program) -> Result<(), RunError> {
     let mut methods: Vec<_> = program.methods.values().collect();
     methods.sort_by_key(|method| (method.span.line, method.span.column));
     for method in methods {
         let mut validation = Validation {
             program,
-            scopes: vec![HashMap::new()],
+            scopes: vec![Rc::default()],
             result: method.result,
             is_static: method.is_static,
         };
@@ -121,7 +113,7 @@ struct Local {
 
 struct Validation<'a> {
     program: &'a Program,
-    scopes: Vec<HashMap<String, Local>>,
+    scopes: Vec<Rc<HashMap<String, Local>>>,
     result: Type,
     is_static: bool,
 }
@@ -147,27 +139,29 @@ impl Validation<'_> {
                 format!("duplicate local variable {name}"),
             ));
         }
-        self.scopes
-            .last_mut()
-            .unwrap()
+        Rc::make_mut(self.scopes.last_mut().unwrap())
             .insert(name.to_owned(), Local { ty, initialized });
         Ok(())
     }
 
     fn initialize(&mut self, name: &str) {
-        if let Some(local) = self
+        if let Some(scope) = self
             .scopes
             .iter_mut()
             .rev()
-            .find_map(|scope| scope.get_mut(name))
+            .find(|scope| scope.contains_key(name))
+            && !scope[name].initialized
         {
-            local.initialized = true;
+            Rc::make_mut(scope).get_mut(name).unwrap().initialized = true;
         }
     }
 
-    fn intersect(&mut self, other: &[HashMap<String, Local>]) {
+    fn intersect(&mut self, other: &[Rc<HashMap<String, Local>>]) {
         for (scope, other) in self.scopes.iter_mut().zip(other) {
-            for (name, local) in scope {
+            if Rc::ptr_eq(scope, other) {
+                continue;
+            }
+            for (name, local) in Rc::make_mut(scope) {
                 local.initialized &= other.get(name).is_some_and(|value| value.initialized);
             }
         }
@@ -287,7 +281,7 @@ impl Validation<'_> {
         use Type::*;
         match statement {
             Statement::Block(statements, _) => {
-                self.scopes.push(HashMap::new());
+                self.scopes.push(Rc::default());
                 let mut returns = false;
                 for statement in statements {
                     returns |= self.statement(statement)?;
@@ -373,7 +367,7 @@ impl Validation<'_> {
                 body,
                 ..
             } => {
-                self.scopes.push(HashMap::new());
+                self.scopes.push(Rc::default());
                 if let Some(initializer) = initializer {
                     self.statement(initializer)?;
                 }

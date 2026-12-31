@@ -250,6 +250,7 @@ impl Parser {
         Ok(Program {
             super_karel,
             methods,
+            validated: Default::default(),
         })
     }
 
@@ -495,12 +496,12 @@ impl Parser {
             });
         }
         if let TokenKind::Word(name) = &self.current().kind {
-            let name = name.clone();
             let span = self.current().span;
             let next = self.tokens.get(self.index + 1).map(|token| &token.kind);
             if let Some(TokenKind::Symbol(operator)) = next
                 && ["=", "+=", "-=", "*=", "/=", "++", "--"].contains(&operator.as_str())
             {
+                let name = name.clone();
                 self.advance();
                 let operator = match self.advance().kind {
                     TokenKind::Symbol(value) => value,
@@ -526,7 +527,8 @@ impl Parser {
         if semicolon {
             self.take_symbol(";")?;
         }
-        Ok(Statement::Expression(expression.clone(), expression.span()))
+        let span = expression.span();
+        Ok(Statement::Expression(expression, span))
     }
 
     fn expression(&mut self, minimum_precedence: u8) -> Result<Expression, Vec<Diagnostic>> {

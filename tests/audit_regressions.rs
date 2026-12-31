@@ -161,3 +161,21 @@ fn real_literal_forms_endpoints_and_expression_depth() {
     assert!(parse(&program(&flat)).is_err());
     parse(&program("int n = 1 + 2 + 3;")).unwrap();
 }
+
+#[test]
+fn repeated_execution_preserves_validation_and_world_effects() {
+    use potoo_karel_interpreter::{Direction, World, execute, parse};
+
+    let program = parse("class Test extends Karel { public void run() { turnLeft(); } }").unwrap();
+    let mut world = World::new(1, 1).unwrap();
+    execute(&program, &mut world).unwrap();
+    assert_eq!(world.direction(), Direction::North);
+    execute(&program, &mut world).unwrap();
+    assert_eq!(world.direction(), Direction::West);
+
+    let invalid = parse("class Test extends Karel { public void run() { missing(); } }").unwrap();
+    let first = execute(&invalid, &mut world).unwrap_err().to_string();
+    let second = execute(&invalid, &mut world).unwrap_err().to_string();
+    assert_eq!(first, second);
+    assert_eq!(world.direction(), Direction::West);
+}
