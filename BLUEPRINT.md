@@ -4,7 +4,7 @@
 
 Interprets Stanford Java Karel programs against an explicit robot world with actions, conditions, expressions and routines. This document describes the current local implementation and the boundaries future changes should preserve. The interpreter remains an independent Rust crate; IDE adapters and cross-interpreter orchestration belong outside this repository.
 
-- Package: `potoo-karel-interpreter` `0.4.0`
+- Package: `potoo-karel-interpreter` `0.5.0`
 - License: `GPL-3.0-or-later`
 - Repository: https://github.com/diegopn/potoo-karel-interpreter
 - Executable target(s):
